@@ -1,6 +1,19 @@
 <!-- Copyright 2026 Anthropic PBC -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
+> ## ⚠️ UPSTREAM CLOUD REFERENCE — NOT the hire-agent runtime
+> This file describes **Anthropic's hosted Claude Managed Agents (CMA)** — a cloud substrate that
+> requires an Anthropic API key, the Console, hosted sandboxes, and Vaults. **The `hire-agent` fork
+> does NOT use any of it.** It is kept here only as the cloud-CMA inventory we adapted *from* — a
+> useful mapping reference for diffing against upstream.
+>
+> The homelab **subscription** runtime is in
+> **`.claude/skills/hire-agent/references/homelab-runtime.md`**, which maps each primitive below to
+> its homelab equivalent (Agent → a `prompt.md` folder + git; Session → a `claude -p` loop; Outcome
+> → self-verify + optional grader pass; Environment → the control box; Deployment → a systemd timer;
+> Memory → the `state/` folder; Vault → local config; delivery → the Discord bot). There is **no
+> API key, no Console, no hosted sandbox, no Vault — ever.**
+
 # Claude Managed Agents — Features & Primitives Inventory
 
 > Source: full read of https://platform.claude.com/docs/en/managed-agents/* on 2026-06-14.

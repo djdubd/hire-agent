@@ -1,107 +1,145 @@
 {
   "meta": {
-    "founder": "Lamis Mukta",
-    "company": "Acme Analytics",
-    "problem": "Every Monday I spend ~3 hours pulling competitor pricing and feature changes into a digest for the team.",
-    "created": "2026-06-14",
-    "skill_version": "0.1"
+    "founder": "Dan",
+    "company": "djdubd homelab",
+    "problem": "Every morning I open six tabs (homepage, ABS, HA, meetings, Pulse) and SSH to a couple boxes to check disk before I trust the lab. I want one phone-friendly 'what happened overnight' digest in Discord instead.",
+    "created": "2026-06-20",
+    "skill_version": "0.1",
+    "runtime": "homelab subscription (claude -p on gemini-cli) — NOT Claude Managed Agents cloud; no Anthropic API key. See references/homelab-runtime.md."
   },
   "agent": {
-    "name": "competitor-digest",
-    "model": "claude-opus-4-8",
-    "model_rationale": "Newest Opus-class — the default; quality first, a weekly run still costs cents.",
-    "version": null,
-    "system_summary": "Researches the 5 named competitors' public sites, pricing pages, and changelogs; writes a weekly digest to /mnt/session/outputs/digest.md.",
+    "name": "morning-digest",
+    "prompt_path": "/mnt/apps/agents/morning-digest/prompt.md",
+    "model": "claude-sonnet-4-6",
+    "model_rationale": "Routine read-only summarizer fired daily on the Max subscription — Sonnet is fast and quota-cheap; this is the homelab-runtime default for digests. (Reach for Opus only when a job's correctness needs it.)",
+    "version": "git history of prompt.md (== the CMA 'versioned agent'); no cloud agent ID",
+    "system_summary": "Reads the overnight homelab window since last run — git activity, key-service reachability, disk on the boxes that bite, and PBS->Jotta backup status — and prints a concise phone-friendly digest to stdout. run.sh captures stdout verbatim and delivers it to Discord.",
     "never_dos": [
-      "Never contact anyone or post anywhere — research and drafting only",
-      "Never present guesses as facts; mark anything unverified"
+      "READ-ONLY — never modify, restart, deploy, edit, commit, or write to any service or host",
+      "Never pct exec / lxc-attach; on pve-nas or any Proxmox host, read-only df only",
+      "Never report a service as healthy that it didn't actually probe this run — say 'not checked' / 'unreachable' instead of guessing"
     ]
   },
   "outcome": {
-    "description": "Produce this week's competitor digest as digest.md",
+    "description": "Print this run's overnight digest as the entire stdout deliverable (run.sh delivers it to the claude-managed-agents Discord channel).",
+    "rubric_path": "/mnt/apps/agents/morning-digest/outcome.md",
     "rubric_criteria": [
-      "digest.md exists and covers all 5 competitors listed in the kickoff",
-      "Every pricing or feature change has a source link",
-      "Each competitor section ends with a one-line 'so what for us'",
-      "Anything unchanged since last week is listed in one 'no movement' line, not padded out",
-      "No claim appears without a source or an explicit 'unverified' tag"
+      "Begins with the header line '🌅 **Morning Digest** — <today's date>' and contains the four sections (overnight work / service health / infra vitals / backups & alerts)",
+      "Every service marked up or down was actually probed this run; anything unreached is written 'not checked' / 'unreachable', never assumed green",
+      "Any filesystem over 80% is flagged (the nginx-104 disk-fill outage class); disks are reported read-only via df",
+      "A '🚨 N errors' Jotta result is characterized as the benign server-side 421-storm pattern, not raised as a real failure",
+      "Output is phone-friendly: short bullet lines, an emoji header per section, attention items first, under ~1500 characters, no preamble or 'here is the digest'"
     ],
-    "max_iterations": 3
+    "self_grade": "v0 = self-verify in prompt.md (the agent grades against the never-dos + 'only report what you checked' before printing). v1 parity upgrade = a 2nd `claude -p` grader pass against outcome.md returning {satisfied, failures} — see next_directions."
   },
   "tools": {
-    "toolset": "agent_toolset_20260401",
-    "enabled": ["bash", "read", "write", "edit", "glob", "grep", "web_search", "web_fetch"],
-    "disabled": [],
-    "permission_overrides": [],
-    "custom_tools": []
+    "teaching_name": "CMA toolset (agent_toolset_20260401) — glossed: on the homelab runtime there is no hosted toolset; tools are pre-allowed on the claude -p invocation so an unattended run never blocks on a permission prompt.",
+    "allowedTools": ["Bash", "Read", "Grep", "Glob", "WebFetch"],
+    "rationale": "Bash for git/df/curl/ssh probes, Read/Grep/Glob to consult docs/00_Home_Lab_Index.md, WebFetch to check the https service endpoints. No Write/Edit — the agent is read-only.",
+    "permission_note": "--allowedTools is mandatory for the unattended timer run; without it claude -p blocks on a permission prompt with no one to answer."
   },
   "connections": {
+    "delivery": {
+      "type": "discord_bot",
+      "channel": "claude-managed-agents",
+      "channel_id_source": "/mnt/apps/agents/discord.json -> channelId (falls back to ~/.claude-scheduler/config.json -> discordChannelId)",
+      "token_source": "~/.claude-scheduler/config.json -> discordBotToken (the existing burn-bot creds; not duplicated)",
+      "endpoint": "POST https://discord.com/api/v10/channels/<id>/messages, Authorization: Bot <token>",
+      "gotcha": "A User-Agent header is REQUIRED — Discord/Cloudflare 403s python-urllib's default UA. run.sh sends 'DiscordBot (https://github.com/djdubd/homelab, 1.0)'. Chunk content to <=1900 chars on line boundaries (Discord's 2000 limit).",
+      "vaults": "NONE — this is the homelab runtime. Secrets live only in local config files, never Anthropic Vaults, never the repo, never chat."
+    },
     "mcp_servers": [],
-    "vault_credentials": [],
     "github": null,
-    "notes": "v0 uses public web only. Roadmap: Notion MCP + vault credential to read the internal strategy page."
+    "notes": "Discord is the default real connector here because the bot is already wired (no OAuth/app setup needed). The mock-outbox pattern in mock-connectors.md is the fallback only when a connector can't be wired — not needed for v0."
   },
   "skills": [],
   "memory": {
-    "stores": [
-      {
-        "name": "competitor-history",
-        "access": "read_write",
-        "purpose": "What each competitor looked like last week, so the agent reports changes rather than re-describing everything."
-      }
-    ]
+    "teaching_name": "CMA memory store (cross-session) — glossed: on the homelab runtime this is just the agent's state/ folder under /mnt/apps/agents/morning-digest/.",
+    "store": {
+      "path": "/mnt/apps/agents/morning-digest/state/",
+      "access": "read_write",
+      "files": {
+        "last-run": "ISO timestamp of the last successful delivery; run.sh reads it as {{SINCE}} so the next run only covers the new window and never repeats itself (written ONLY after Discord delivery succeeds)",
+        "last-digest.md": "the most recent deliverable (also the live source for the overview page's run-log)",
+        "run.err": "stderr from the claude -p loop for debugging"
+      },
+      "purpose": "Gives the agent its 'since last run' window (the {{SINCE}} substitution) so the digest reports the overnight delta, not a fresh full inventory each day."
+    }
   },
   "environment": {
-    "name": "competitor-digest-env",
-    "type": "cloud",
-    "networking": "unrestricted",
-    "allowed_hosts": [],
-    "packages": {}
+    "teaching_name": "CMA Environment (hosted sandbox, packages, networking) — glossed: on the homelab runtime there is no cloud sandbox. Execution is the control box itself.",
+    "name": "gemini-cli control box",
+    "type": "local",
+    "host": "gemini-cli LXC (192.168.6.41), working dir /mnt/apps",
+    "networking": "local + full LAN reach under a READ-ONLY-by-default posture — SSH to LXCs (key /root/.ssh/id_ed25519, ConnectTimeout 8s), internal-only services, https endpoints. The thing CMA cloud cannot do without a self-hosted worker.",
+    "packages": "whatever is installed locally (claude, python3, git, ssh, curl) — no package list to provision",
+    "runner": "/mnt/apps/agents/morning-digest/run.sh sets HOME=/root + an explicit PATH (systemd strips the env), runs `claude -p \"$PROMPT\" --model claude-sonnet-4-6 --allowedTools ...` with a 900s timeout, then delivers to Discord"
   },
   "schedule": {
+    "teaching_name": "CMA scheduled deployment (cron, cloud) — glossed: on the homelab runtime this is a systemd timer firing run.sh.",
     "mode": "scheduled",
-    "cron": "0 7 * * 1",
-    "timezone": "America/Los_Angeles",
-    "human": "Every Monday at 7:00 AM Pacific",
-    "kickoff": "user.define_outcome (task + rubric above)"
+    "mechanism": "systemd timer",
+    "unit_service": "/etc/systemd/system/claude-morning-digest.service (Type=oneshot -> run.sh)",
+    "unit_timer": "/etc/systemd/system/claude-morning-digest.timer",
+    "oncalendar": "*-*-* 07:00:00",
+    "timezone": "America/Chicago (system clock is Central, so OnCalendar is local time — no inline TZ needed)",
+    "persistent": true,
+    "human": "Every day at ~07:00 Central (RandomizedDelaySec=120; Persistent=true runs after a missed/boot window)",
+    "kickoff": "the timer fires run.sh, which replays prompt.md with {{SINCE}} substituted — relative dates only, never literal (the timer replays the same prompt every run)",
+    "launch_test": "systemctl daemon-reload; run.sh manually first (confirm deliverable + Discord); systemctl enable --now claude-morning-digest.timer; systemctl list-timers to confirm next fire"
   },
   "evals": {
+    "dir": "/mnt/apps/agents/morning-digest/evals/",
+    "runner": "evals/run-evals.sh — loop cases -> run the agent on each input -> grade against outcome.md -> collect verdicts",
     "cases": [
-      {"name": "week-of-may-25", "input": "evals/week-of-may-25/", "expected": "The digest Lamis wrote by hand that week", "last_verdict": null},
-      {"name": "week-of-jun-01", "input": "evals/week-of-jun-01/", "expected": "Hand-written digest", "last_verdict": null},
-      {"name": "week-of-jun-08", "input": "evals/week-of-jun-08/", "expected": "Hand-written digest", "last_verdict": null}
+      {"name": "case-01", "input": "evals/case-01/input/", "expected": "evals/case-01/expected.md", "source": "today's verified output (state/last-digest.md from the 2026-06-20 run) — the regression baseline", "last_verdict": "pass"}
     ],
-    "notes": "Case 1 is the v0 input; the other two are held back as a regression check before promoting any new agent version."
+    "notes": "No past hand-written cases existed, so today's verified output is saved as case-01/expected.md (the regression baseline). Held-back cases get added as more verified runs accumulate. Re-run before changing prompt.md on the scheduled agent."
   },
   "defaults_applied": {
-    "iteration_bound": "Outcome stops after 3 grade-and-improve cycles",
-    "write_actions": "None in v0 — the agent drafts, humans send"
+    "self_grade": "v0 = self-verify in the prompt (no extra call)",
+    "write_actions": "None — the agent is strictly read-only; the only write is the Discord post and state/ bookkeeping in run.sh",
+    "model": "Sonnet (claude-sonnet-4-6) — the homelab-runtime default for routine summarizers",
+    "secrets": "local config only (~/.claude-scheduler/config.json, /mnt/apps/agents/discord.json)"
   },
   "interface": {
-    "who": "Lamis + 2 teammates",
-    "how": "Digest lands as a file; Lamis pastes it into Slack for now. Console for run history."
+    "who": "Dan, on his phone",
+    "how": "Digest lands in the claude-managed-agents Discord channel each morning. The agent-overview.html page (a live schema of the agent — trigger -> worker-in-environment -> output & grading, with the run-log lane and version rail) is the describe-only dashboard, read from build-sheet.json + state/. Live observability = journald (`journalctl -u claude-morning-digest.service`) + state/run.err — no Console."
   },
   "next_directions": [
     {
-      "what": "Let the agent post the digest to Slack itself",
-      "why_deferred": "Write-action to an external system — kept human-in-the-loop for v0",
-      "how": "Add the Slack MCP server + a vault credential; gate the toolset always_ask so Lamis approves each post"
+      "what": "Add a 2nd claude -p grader pass against outcome.md",
+      "why_deferred": "process-parity, not needed for v0 — self-verify in the prompt is enough while the job is read-only and low-stakes",
+      "how": "after run.sh writes state/last-digest.md, run a second `claude -p` with outcome.md as the rubric: 'Grade this output against each criterion; return JSON {satisfied:bool, failures:[...]}.' Gate delivery (or prepend a ⚠ note) on the verdict — reproduces CMA's separate-context Outcome grader locally"
     },
     {
-      "what": "Pull the internal strategy doc into context",
-      "why_deferred": "Needs a Notion credential that wasn't on hand during the session",
-      "how": "Notion MCP server + vault mcp_oauth credential; reference the doc in the kickoff"
+      "what": "Pull live Pulse alerts and Uptime Kuma status into the digest instead of 'not checked'",
+      "why_deferred": "needs the Pulse/Kuma read paths wired and rate-checked; v0 reports 'not checked' rather than guessing",
+      "how": "add read-only API probes (pulse-ops / uptime-kuma skills' endpoints) to the gather step in prompt.md; keep them inside the few-minutes time-box with ConnectTimeout 8s"
     },
     {
-      "what": "Lock networking down to only the competitor sites",
-      "why_deferred": "Hardening — unrestricted is fine while the agent is read-only",
-      "how": "Switch the environment to networking: limited with the competitor domains in allowed_hosts"
+      "what": "Accumulate held-back eval cases beyond case-01",
+      "why_deferred": "process habit — only one verified run exists today",
+      "how": "save each future verified digest as evals/case-NN/expected.md; re-run evals/run-evals.sh and confirm verdicts hold before promoting any new prompt.md to the timer"
     },
     {
-      "what": "Re-run the 3 eval cases before promoting any new agent version",
-      "why_deferred": "Process habit, not a build task",
-      "how": "Run evals/run-evals.sh against the new version; only update the deployment when verdicts hold"
+      "what": "Event-driven trigger (e.g. fire the digest on a Pulse webhook, not only at 07:00)",
+      "why_deferred": "the job is genuinely recurring, so the systemd timer is the right v0 finale; an event trigger is an upgrade",
+      "how": "a small listener (a Channels plugin or a tiny HTTP listener) invokes run.sh on the event — see homelab-runtime.md 'Webhooks / event-driven'"
+    },
+    {
+      "what": "Fan-out to per-area sub-digests (network / media / AI) if the single digest gets crowded",
+      "why_deferred": "one digest is plenty at current lab size; multiagent coordination is overkill now",
+      "how": "use Claude Code subagents / the Workflow tool to gather sections in parallel, NOT a CMA multiagent coordinator (which doesn't exist on this runtime) — note in homelab-runtime.md"
     }
   ],
-  "ids": {}
+  "ids": {
+    "agent_folder": "/mnt/apps/agents/morning-digest/",
+    "prompt": "/mnt/apps/agents/morning-digest/prompt.md",
+    "runner": "/mnt/apps/agents/morning-digest/run.sh",
+    "systemd_service": "claude-morning-digest.service",
+    "systemd_timer": "claude-morning-digest.timer",
+    "discord_channel_id": "1517798886297829498",
+    "note": "These local paths/unit names are the homelab equivalent of CMA's cloud resource IDs (agent_id, environment_id, deployment_id). There is no cloud account, Console link, or API key anywhere."
+  }
 }

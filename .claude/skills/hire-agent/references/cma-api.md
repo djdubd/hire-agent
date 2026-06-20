@@ -1,6 +1,19 @@
 <!-- Copyright 2026 Anthropic PBC -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
+> ## ⚠ UPSTREAM CLOUD REFERENCE — superseded for the `hire-agent` fork by `homelab-runtime.md`
+> These CMA REST shapes (the Anthropic API key, `/v1` resources, hosted environments/sandboxes,
+> Vaults, Console links, scheduled deployments) are **NOT used by the homelab subscription runtime**.
+> `hire-agent` runs agents as a headless `claude -p` loop on the box — **no API key, no Console, no
+> cloud account, ever**. For how anything below actually maps onto our substrate, see
+> **`homelab-runtime.md`** (the swap map: Agent → `prompt.md`+git, Session → a `claude -p` run,
+> Outcome grader → self-verify in `prompt.md`, tools → `--allowedTools`, schedule → a systemd timer,
+> memory → the `state/` folder, delivery → the Discord bot).
+>
+> This file is kept **only** for primitive-mapping / upstream-diffing, or if you ever deliberately
+> target CMA cloud. Do not point a builder here as the runtime, and do not let any of the curl shapes
+> below leave the reader thinking they need a cloud key.
+
 # CMA API — verified command shapes
 
 > Source: platform.claude.com/docs/en/managed-agents/* (read 2026-06-14). If a call fails on a field name, the **live docs win** — check, adapt, retry once.

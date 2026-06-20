@@ -1,11 +1,16 @@
 <!doctype html>
 <!-- Copyright 2026 Anthropic PBC -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Adapted for the homelab subscription runtime (hire-agent fork). The agent runs as a
+     headless `claude -p` loop in /mnt/apps/agents/<name>/, fired by a systemd timer, delivering
+     to the Discord `claude-managed-agents` channel. No Anthropic API key, Console, or Vault.
+     CMA primitive names are kept ONLY as teaching labels, each glossed to its homelab equivalent
+     (see references/homelab-runtime.md). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>competitor-digest — agent schema</title>
+<title>morning-digest — agent schema</title>
 <style>
   :root {
     /* warm paper palette (light) */
@@ -128,10 +133,9 @@
   .ver-why { color:var(--sub); font-size:12.5px; margin:3px 0; }
   .ver-how { font-size:12.5px; } .ver-how::before { content:"How: "; color:var(--clay); font-weight:600; }
 
-  a.console { color:var(--live-bright); text-decoration:none; border-bottom:1px dotted rgba(34,134,92,.5); }
-  a.console:hover { border-bottom-style:solid; }
+  .ref { color:var(--live-bright); font-family:var(--mono); }
   footer { padding:20px 2px 0; color:var(--mut); font-family:var(--mono); font-size:11px; }
-  footer a { color:var(--sub); }
+  footer code { font-size:11px; }
 
   @media (max-width: 1020px) {
     .pipeline { grid-template-columns:1fr; }
@@ -152,26 +156,28 @@
       <div class="sigil">🤖</div>
       <div>
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <h1>competitor-digest</h1>
-          <!-- swap to: <span class="statepill live"><span class="led live"></span>DEPLOYED · LIVE</span> once launched -->
+          <h1>morning-digest</h1>
+          <!-- starts PLANNED; swap to the live pill once the first manual run.sh passes + the timer is enabled:
+               <span class="statepill live"><span class="led live"></span>DEPLOYED · LIVE</span> -->
           <span class="statepill planned"><span class="led planned"></span>PLANNED · NOT LAUNCHED</span>
         </div>
-        <div class="byline">Claude Managed Agent · Lamis Mukta · Acme Analytics · created 2026-06-14</div>
+        <!-- "Claude Managed Agent" is the teaching label; it actually runs as a `claude -p` loop on the homelab box -->
+        <div class="byline">Subscription agent (CMA-shaped) · /mnt/apps/agents/morning-digest · gemini-cli control box</div>
       </div>
     </div>
     <div class="stats">
-      <div class="stat"><div class="stat-k">Model</div><div class="stat-v">claude-opus-4-8</div></div>
-      <div class="stat"><div class="stat-k">Runs</div><div class="stat-v">Mon 7:00 <span class="dim">PT</span></div></div>
-      <!-- once live, every ID on this page links to its Console deep link, e.g.
-           <a class="console" href="https://platform.claude.com/workspaces/<workspace>/agents/<AGENT_ID>">agent_…</a>
-           (same pattern for /sessions/<id> and /deployments/<id>; swap <workspace> for the founder's) -->
-      <div class="stat"><div class="stat-k">Agent</div><div class="stat-v"><span class="dim">at launch</span></div></div>
-      <div class="stat"><div class="stat-k">Deployment</div><div class="stat-v"><span class="dim">after first pass</span></div></div>
+      <div class="stat"><div class="stat-k">Model</div><div class="stat-v">claude-sonnet-4-6</div></div>
+      <div class="stat"><div class="stat-k">Runs</div><div class="stat-v">~07:00 <span class="dim">CST</span></div></div>
+      <!-- Homelab evidence lives in the journal + Discord + the agent folder — not a Console.
+           Verify a run with:  journalctl -u claude-morning-digest.service -n 50
+           Last deliverable:   /mnt/apps/agents/morning-digest/state/last-digest.md -->
+      <div class="stat"><div class="stat-k">Folder</div><div class="stat-v"><span class="dim">agents/morning-digest</span></div></div>
+      <div class="stat"><div class="stat-k">Timer</div><div class="stat-v"><span class="dim">after first pass</span></div></div>
     </div>
   </div>
 
-  <!-- the founder's own words from the interview — quote or closely paraphrase; never invent specifics (time spent, frequency) they didn't state -->
-  <p class="problem">Every Monday I spend ~3 hours pulling competitor pricing and feature changes into a digest for the team.</p>
+  <!-- the founder's own words from the interview — quote or closely paraphrase; never invent specifics they didn't state -->
+  <p class="problem">Every morning I want a phone-friendly "what happened overnight" digest of the homelab — overnight commits, service health, disk early-warnings, and backup status — so I don't have to log in to find out something broke.</p>
 
   <!-- ── schema: trigger → worker (in its environment) → output & grading ── -->
   <p class="lane-label">System schema</p>
@@ -180,19 +186,20 @@
     <div class="col">
       <p class="col-title">Trigger</p>
       <!-- The trigger node matches how the agent actually starts:
-           · scheduled  → 🗓️ Deployment node (this example)
-           · on-demand  → ▶️ "On-demand session" as the primary node (meta: manual · LAUNCH.md), with
-                          "🗓️ Deployment — not scheduled, see the version rail" as a one-line footer or ghost node
-           · event-driven → 🔌 "Triggered by your app" node (their backend calls POST /sessions or /deployments/<id>/run),
-                          with the call shape named in the body -->
+           · scheduled    → ⏱️ Timer node (this example) — a systemd OnCalendar timer fires run.sh
+           · on-demand    → ▶️ "On-demand run" as the primary node (meta: manual · run.sh), with
+                            "⏱️ Timer — not scheduled, see the version rail" as a one-line footer or ghost node
+           · event-driven → 🔌 "Triggered by a listener" node (a Channels plugin / small webhook listener calls run.sh),
+                            with the trigger named in the body (NEXT-DIRECTIONS) -->
       <div class="node key grow">
-        <div class="node-head"><span class="node-icon">🗓️</span><h2>Deployment</h2><span class="node-meta">cron · <b>0 7 * * 1</b></span></div>
+        <div class="node-head"><span class="node-icon">⏱️</span><h2>Timer</h2><span class="node-meta">systemd · <b>OnCalendar 07:00</b></span></div>
         <div class="node-body">
-          <div class="field"><div class="field-k">schedule · expression / timezone</div><strong>Every Monday · 7:00 AM</strong> <span class="sub small">America/Los_Angeles</span></div>
-          <div class="field"><div class="field-k">Status</div><span class="tag">created after the first run passes</span></div>
-          <div class="field"><div class="field-k">initial_events</div><p class="small sub">Each firing replays the 🎯 outcome (right) into a fresh ▶️ session in the sandbox — nobody at a keyboard.</p></div>
+          <div class="field"><div class="field-k">deployment · OnCalendar / timezone</div><strong>Every day · ~07:00</strong> <span class="sub small">system clock = America/Chicago, so it's local time</span></div>
+          <div class="field"><div class="field-k">Unit</div><span class="tag">claude-morning-digest.timer</span> <span class="tag">→ .service → run.sh</span></div>
+          <div class="field"><div class="field-k">Status</div><span class="tag">enabled after the first manual run passes</span></div>
+          <div class="field"><div class="field-k">Each firing</div><p class="small sub"><strong>Timer</strong> is the homelab "scheduled deployment". It runs <code>run.sh</code>, which replays <code>prompt.md</code> with a fresh <code>{{SINCE}}</code> window into one headless <code>claude -p</code> loop — nobody at a keyboard. <code>Persistent=true</code> catches a missed/boot window.</p></div>
         </div>
-        <div class="node-foot">▶️ Also runs on demand any time — <code>LAUNCH.md</code> fires the same agent with the same outcome.</div>
+        <div class="node-foot">▶️ Also runs on demand any time — <code>/mnt/apps/agents/morning-digest/run.sh</code> fires the same agent the timer does. Run it manually first to test.</div>
       </div>
     </div>
 
@@ -201,32 +208,40 @@
     <div class="col">
       <p class="col-title">Worker</p>
       <div class="env-frame">
-        <span class="env-tab">📦 environment · type: cloud · networking: unrestricted · packages: none</span>
+        <!-- "Environment" (CMA's hosted sandbox) here = the control box itself: local filesystem + LAN, read-only-by-default posture -->
+        <span class="env-tab">📦 environment · the gemini-cli box · workdir /mnt/apps · networking: LAN (read-only default) · packages: what's installed locally</span>
 
         <div class="node key">
-          <div class="node-head"><span class="node-icon">🤖</span><h2>Agent — competitor-digest</h2><span class="node-meta"><b>claude-opus-4-8</b> · v1 at launch</span></div>
+          <!-- "Agent" = the system prompt. On the homelab that's prompt.md; "versioning" is git history, not a CMA agent_id -->
+          <div class="node-head"><span class="node-icon">🤖</span><h2>Agent — morning-digest</h2><span class="node-meta"><b>claude-sonnet-4-6</b> · prompt.md @ git</span></div>
           <div class="node-body">
-            <div class="field"><div class="field-k">system · the job</div>
-              <p class="small">Researches the 5 named competitors' public sites, pricing pages, and changelogs; writes a weekly digest to <code>/mnt/session/outputs/digest.md</code>.</p></div>
+            <div class="field"><div class="field-k">system · the job (prompt.md)</div>
+              <p class="small">Read-only homelab sweep over the window since the last run: overnight git activity, key-service reachability, disk early-warnings (&gt;80%), and PBS→Jotta backup status. Prints the digest to stdout; <code>run.sh</code> captures it verbatim.</p></div>
+            <div class="field"><div class="field-k">versioning</div><p class="small sub">A new version is a <code>git commit</code> to <code>prompt.md</code> — re-run the evals before enabling the timer on it.</p></div>
           </div>
         </div>
 
         <div class="attach-grid">
           <div class="attach">
             <h3>🛠️ Tools</h3>
-            <p><code>tools[] · agent_toolset_20260401</code><br><span class="tag on">web_search</span><span class="tag on">web_fetch</span><span class="tag">bash</span><span class="tag">read</span><span class="tag">write</span><span class="tag">edit</span><span class="tag">glob</span><span class="tag">grep</span></p>
+            <!-- CMA toolset → claude -p --allowedTools. Pre-allowed so an unattended run never blocks on a permission prompt -->
+            <p><code>--allowedTools</code> on <code>claude -p</code><br><span class="tag on">Bash</span><span class="tag on">Read</span><span class="tag on">Grep</span><span class="tag on">Glob</span><span class="tag on">WebFetch</span></p>
+            <p class="small sub" style="margin-top:6px;">Scoped to what the job needs; Bash reaches the LAN (SSH/curl) read-only.</p>
           </div>
           <div class="attach">
             <h3>🧠 Memory store</h3>
-            <p><code>resources[] · memory_store</code> <span class="tag good">read_write</span> <strong>competitor-history</strong> — last week's snapshot per competitor, so runs report changes, not re-descriptions.</p>
+            <!-- CMA memory primitive → the agent's own state/ folder -->
+            <p><code>state/</code> folder <span class="tag good">read_write</span> <strong>last-run</strong> — the timestamp <code>run.sh</code> stamps on success, fed back as <code>{{SINCE}}</code> so each digest reports the window since last time, not the same day twice.</p>
+            <p class="small sub" style="margin-top:6px;"><code>state/last-digest.md</code> = last deliverable · <code>state/run.err</code> = last stderr.</p>
           </div>
           <div class="attach ghost">
-            <h3>🔌 Connectors &amp; 🔐 vaults</h3>
-            <p><code>mcp_servers[]</code> + <code>vault_ids[]</code> — empty in v0, public web only. Notion + Slack sit in the version rail below.</p>
+            <h3>🔌 Connectors &amp; 🔐 secrets</h3>
+            <!-- No Vault. The only "connector" is Discord; secrets are local files, never Anthropic Vaults -->
+            <p>No extra connectors in v0 — local + LAN only. Delivery uses the Discord bot (right). Any credentials are <strong>local config files</strong> (<code>~/.claude-scheduler/config.json</code>), never in <code>prompt.md</code> or the repo.</p>
           </div>
           <div class="attach ghost">
             <h3>📄 Skills</h3>
-            <p><code>skills[]</code> — empty; plain markdown output.</p>
+            <p>None wired — plain markdown output. The box's installed Claude Code skills are available if a future version needs one.</p>
           </div>
         </div>
       </div>
@@ -238,97 +253,105 @@
       <p class="col-title">Output &amp; grading</p>
 
       <div class="node">
-        <div class="node-head"><span class="node-icon">📤</span><h2>Deliverable</h2><span class="node-meta">files api</span></div>
+        <div class="node-head"><span class="node-icon">📤</span><h2>Deliverable</h2><span class="node-meta">Discord + state/</span></div>
         <div class="node-body">
-          <p class="small"><code>digest.md</code> — the weekly competitor digest, fetched from the run's outputs.</p>
+          <!-- CMA Files API → the agent folder + Discord delivery. Discord is the real connector (already wired) -->
+          <p class="small">The digest, posted to the <strong>#claude-managed-agents</strong> Discord channel (chunked to ≤1900 chars), and saved to <code>state/last-digest.md</code>.</p>
           <div class="field"><div class="field-k">Guardrails in effect</div>
-            <span class="tag">max_iterations: 3</span><span class="tag">drafts only — no write connectors wired</span></div>
+            <span class="tag">read-only sweep</span><span class="tag">timeout 900s</span><span class="tag">empty output → no post</span></div>
         </div>
       </div>
 
       <div class="node key grow">
-        <div class="node-head"><span class="node-icon">🎯</span><h2>Outcome</h2><span class="node-meta"><b>user.define_outcome</b> · max_iterations 3</span></div>
+        <div class="node-head"><span class="node-icon">🎯</span><h2>Outcome</h2><span class="node-meta"><b>outcome.md</b> · self-verify</span></div>
         <div class="node-body">
-          <p class="small sub" style="margin-bottom:8px;">Your definition of done — <code>rubric.content</code>, graded by the platform every run.</p>
+          <!-- CMA "Outcome / user.define_outcome" → outcome.md (the rubric). v0 grading = self-verify in prompt.md;
+               v1 parity = a 2nd claude -p grader pass against outcome.md (see the version rail) -->
+          <p class="small sub" style="margin-bottom:8px;">Your definition of done — <code>outcome.md</code>. In v0 the agent <strong>self-verifies</strong> against it before printing (no extra call); a second <code>claude -p</code> grader pass is the v1 upgrade.</p>
           <ol class="rubric small">
-            <li>digest.md exists and covers all 5 competitors listed in the kickoff</li>
-            <li>Every pricing or feature change has a source link</li>
-            <li>Each competitor section ends with a one-line "so what for us"</li>
-            <li>Anything unchanged since last week sits in one "no movement" line</li>
-            <li>No claim without a source or an explicit "unverified" tag</li>
+            <li>All four sections present: overnight work, service health, infra vitals, backups &amp; alerts</li>
+            <li>Every "service up" / "disk OK" line reflects a check actually run this pass — anything unreached is labelled "not checked"</li>
+            <li>Any filesystem &gt;80% is flagged (the nginx-104 disk-fill class)</li>
+            <li>Phone-friendly: short bullets, emoji headers, ~under 1500 chars, attention items first</li>
+            <li>No write/restart/deploy of any kind happened (read-only contract held)</li>
           </ol>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ── evals + run log ── -->
+  <!-- ── run log + evals ── -->
   <div class="lane-grid">
     <div class="lane">
-      <div class="lane-head"><span class="node-icon">📜</span><h2>Sessions · run log</h2><span class="lane-meta">no runs yet</span></div>
+      <div class="lane-head"><span class="node-icon">📜</span><h2>Run log</h2><span class="lane-meta">journald · state/</span></div>
       <div class="lane-body">
         <div class="overflow">
+        <!-- Source the rows from `journalctl -u claude-morning-digest.service` + state/last-run.
+             No Console/session IDs — the journal timestamp + state files are the record. -->
         <table>
-          <thead><tr><th>Run</th><th>Session</th><th>Rubric</th><th>Verdict</th><th>Note</th></tr></thead>
+          <thead><tr><th>Run</th><th>Trigger</th><th>Self-verify</th><th>Delivered</th><th>Note</th></tr></thead>
           <tbody>
-            <tr><td>—</td><td class="mono">—</td><td>—</td><td><span class="tag">no runs yet</span></td><td class="sub">The first launch fills this in.</td></tr>
+            <tr><td>—</td><td class="mono">—</td><td>—</td><td><span class="tag">no runs yet</span></td><td class="sub">The first manual run fills this in.</td></tr>
           </tbody>
         </table>
         </div>
+        <p class="small sub" style="margin:.5em 0 0;">Evidence: <code>journalctl -u claude-morning-digest.service</code> · last deliverable in <code>state/last-digest.md</code> · errors in <code>state/run.err</code>.</p>
       </div>
     </div>
     <div class="lane">
-      <div class="lane-head"><span class="node-icon">🧪</span><h2>Evals</h2><span class="lane-meta">3 cases · regression</span></div>
+      <div class="lane-head"><span class="node-icon">🧪</span><h2>Evals</h2><span class="lane-meta">regression · evals/</span></div>
       <div class="lane-body">
         <div class="overflow">
         <table>
           <thead><tr><th>Case</th><th>Known-good answer</th><th>Last verdict</th></tr></thead>
           <tbody>
-            <tr><td class="mono">week-of-may-25</td><td>Lamis's hand-written digest</td><td><span class="tag">not run yet</span></td></tr>
-            <tr><td class="mono">week-of-jun-01</td><td>Hand-written digest</td><td><span class="tag">not run yet</span></td></tr>
-            <tr><td class="mono">week-of-jun-08</td><td>Hand-written digest</td><td><span class="tag">not run yet</span></td></tr>
+            <tr><td class="mono">case-01</td><td>Today's verified digest — the v0 regression baseline</td><td><span class="tag">✓ baseline</span></td></tr>
           </tbody>
         </table>
         </div>
-        <p class="small sub" style="margin:.5em 0 0;">Case 1 is the v0 input; the rest are held back and re-run before promoting any new agent version.</p>
+        <p class="small sub" style="margin:.5em 0 0;">case-01 is today's verified output (the regression baseline). Held-back cases accumulate as future mornings are hand-checked; re-run them via <code>evals/run-evals.sh</code> (graded against <code>outcome.md</code>) before enabling the timer on a new <code>prompt.md</code>.</p>
       </div>
     </div>
   </div>
 
   <!-- ── version rail: what ships next ── -->
   <div class="lane full">
-    <div class="lane-head"><span class="node-icon">🧭</span><h2>Next directions</h2><span class="lane-meta">the version rail</span></div>
+    <div class="lane-head"><span class="node-icon">🧭</span><h2>Next directions</h2><span class="lane-meta">the version rail · NEXT-DIRECTIONS.md</span></div>
     <div class="lane-body">
       <div class="rail">
         <div class="ver">
           <div class="ver-tag">v1</div>
-          <div class="ver-what">Agent posts the digest to Slack itself</div>
-          <div class="ver-why">Write-action — kept human-in-the-loop for v0</div>
-          <div class="ver-how">Slack MCP server + 🔐 vault credential, toolset gated <span class="mono">always_ask</span></div>
+          <div class="ver-what">Add a 2nd claude -p grader pass</div>
+          <div class="ver-why">Self-verify is cheap but in-context; an independent grader catches more</div>
+          <div class="ver-how">After <code>state/last-digest.md</code>, run a second <code>claude -p</code> with <code>outcome.md</code> as the rubric → JSON <span class="mono">{satisfied, failures}</span>; gate or ⚠-prefix the Discord post on the verdict</div>
         </div>
         <div class="ver">
           <div class="ver-tag">v2</div>
-          <div class="ver-what">Pull the internal strategy doc into context</div>
-          <div class="ver-why">Needs a Notion credential not on hand in the session</div>
-          <div class="ver-how">Notion MCP + vault <span class="mono">mcp_oauth</span>; reference the doc in the kickoff</div>
+          <div class="ver-what">Threaded delivery + a results viewer</div>
+          <div class="ver-why">A growing channel is hard to skim; the digest deserves a home</div>
+          <div class="ver-how">Discord thread per day, and a small static page over <code>state/</code> history (the generated-interface extension)</div>
         </div>
         <div class="ver">
           <div class="ver-tag">v3</div>
-          <div class="ver-what">Lock networking to the competitor sites only</div>
-          <div class="ver-why">Hardening — unrestricted is fine while read-only</div>
-          <div class="ver-how">Environment <span class="mono">networking: limited</span> + <span class="mono">allowed_hosts</span></div>
+          <div class="ver-what">Fan out per-host checks as subagents</div>
+          <div class="ver-why">More hosts = slower serial sweep; a coordinator parallelizes</div>
+          <div class="ver-how">Claude Code subagents / the Workflow tool — NOT a CMA multiagent roster (there's no cloud coordinator here)</div>
         </div>
         <div class="ver">
           <div class="ver-tag">always</div>
-          <div class="ver-what">Re-run the eval cases before promoting a new version</div>
+          <div class="ver-what">Re-run the eval cases before enabling a new version</div>
           <div class="ver-why">Process habit, not a build task</div>
-          <div class="ver-how"><span class="mono">evals/run-evals.sh</span> against the new version; promote only when verdicts hold</div>
+          <div class="ver-how"><span class="mono">evals/run-evals.sh</span> against the new <code>prompt.md</code>; <code>systemctl enable --now</code> only when verdicts hold</div>
         </div>
       </div>
     </div>
   </div>
 
-  <footer>generated from build-sheet.json by claude code · live runs &amp; traces: <a href="https://platform.claude.com/workspaces/default/agents">open the console</a> (your key's workspace — swap "default" if yours differs)</footer>
+  <footer>
+    generated from <code>build-sheet.json</code> by Claude Code · runs on the Max subscription (no API key) ·
+    evidence: <code>journalctl -u claude-morning-digest.service</code> · <code>state/last-digest.md</code> · the #claude-managed-agents Discord channel ·
+    runtime reference: <code>references/homelab-runtime.md</code>
+  </footer>
 </div>
 </body>
 </html>
