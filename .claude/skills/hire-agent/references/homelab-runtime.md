@@ -50,6 +50,7 @@ state/               # run-log (last-run), accumulated memory, last-<deliverable
 evals/               # case-01/ (= today's verified output) + held-back cases; run-evals.sh.
 agent-overview.html  # the live-schema dashboard for THIS agent.
 NEXT-DIRECTIONS.md   # the v1/v2 plan.
+.gitignore           # fleet standard: state/ __pycache__/ *.pyc *.pyo .superpowers/ .env *.env (state + secrets NEVER versioned).
 ```
 Plus two systemd units (only if the agent is scheduled):
 `/etc/systemd/system/claude-<name>.service` (oneshot → run.sh) and `…/claude-<name>.timer` (OnCalendar).
@@ -98,6 +99,9 @@ for i, c in enumerate(chunks):
     time.sleep(0.5)
 PY
 [ $? -eq 0 ] && date -Iseconds > "$STATE/last-run" || { echo "[ERROR] delivery failed; last-run NOT updated" >&2; exit 1; }
+
+# version any tracked changes this run produced (no-op if only state/ churned)
+/mnt/apps/agents/lib/git-autocommit.sh "$AGENT_DIR" <name> || true
 ```
 
 Notes: use `--model claude-sonnet-4-6` for routine summarizers (fast/cheap on quota); reach for Opus

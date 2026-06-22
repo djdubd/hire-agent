@@ -126,6 +126,11 @@ When the run finishes:
 
 ## Phase 4 — Make it run without him
 
+- **Give it a forge repo (always).** Every agent is versioned + backed up: run
+  `/mnt/apps/agents/lib/create-forge-repo.sh /mnt/apps/agents/<name> <name>` — it writes the fleet
+  `.gitignore`, inits git, creates the private `agents/<name>` repo on `git.djdubd.com`, and pushes
+  `main`. The `run.sh` template already ends with the conditional autocommit, so the agent versions
+  its own durable changes each run (commits direct-to-main; `state/` churn is ignored).
 - **Recurring job →** write and enable the **systemd timer** (the homelab "scheduled deployment") — but only when the job actually repeats on a clock; don't schedule a one-off just to have a finale. Use the unit templates in `references/homelab-runtime.md` (the system clock is Central, so `OnCalendar` is local time; `Persistent=true` catches a missed/boot window; the `.service` is `Type=oneshot` → `run.sh`). The sequence, in order:
   1. **Manual `run.sh` test FIRST** — already done in Phase 2; confirm it still produces the deliverable and posts to Discord. Never enable a timer for an agent whose `run.sh` you haven't watched succeed.
   2. Write `/etc/systemd/system/claude-<name>.service` and `…/claude-<name>.timer` (needs root), then `systemctl daemon-reload`.
